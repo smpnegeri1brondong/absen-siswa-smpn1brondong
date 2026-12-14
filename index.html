@@ -2431,6 +2431,66 @@ Error generating stack: `+o.message+`
     var db = firebase.firestore();
     window.__ABSIS_DB = db;
     window.__ABSIS_FIREBASE_STATUS = "menghubungkan";
+    // SHIM: aplikasi memanggil fetch("actions") (server preview artifact) yang tidak ada di GitHub Pages.
+    // Alihkan semua panggilan itu ke Firestore, supaya tombol Import / Cek Koneksi / Scan / Tambah / Hapus jalan.
+    (function(){
+      if (window.__ABSIS_ACTIONS_SHIM) return;
+      window.__ABSIS_ACTIONS_SHIM = true;
+      var origFetch = window.fetch.bind(window);
+      function clean(v){
+        if (v && typeof v === "object") {
+          if (typeof v.toDate === "function") { try { return v.toDate().toISOString(); } catch(e){ return String(v); } }
+          if (Array.isArray(v)) return v.map(clean);
+          var o = {};
+          Object.keys(v).forEach(function(k){ o[k] = clean(v[k]); });
+          return o;
+        }
+        return v;
+      }
+      function toRecord(doc){
+        var d = clean(doc.data() || {});
+        return { id: String(doc.id), value: d, created_at: String(d.created_at || d.createdAt || "") };
+      }
+      window.fetch = function(url, opts){
+        var u = String(url || "");
+        if (u !== "actions" && u.slice(-8) !== "/actions") return origFetch(url, opts);
+        return (async function(){
+          try {
+            var body = {};
+            try { body = JSON.parse((opts && opts.body) || "{}"); } catch(e){}
+            var action = body.action || "";
+            var args = body.args || {};
+            var coll = String(args.collection || "");
+            var result = null;
+            if (action === "records.list") {
+              var snap = await db.collection(coll).get();
+              result = { records: snap.docs.map(toRecord), next_cursor: null };
+            } else if (action === "records.create") {
+              var val = args.value || {};
+              var id = null;
+              if (coll === "students" && val.code) id = String(val.code);
+              else if (coll === "gtk" && val.gid) id = String(val.gid);
+              else if (args.idempotency_key) id = String(args.idempotency_key);
+              else id = db.collection(coll).doc().id;
+              var toSave = Object.assign({}, val);
+              await db.collection(coll).doc(id).set(toSave);
+              result = { id: id, value: clean(toSave) };
+            } else if (action === "records.replace") {
+              await db.collection(coll).doc(String(args.id)).set(args.value || {});
+              result = { id: String(args.id), value: clean(args.value || {}) };
+            } else if (action === "records.delete") {
+              await db.collection(coll).doc(String(args.id)).delete();
+              result = { id: String(args.id) };
+            } else {
+              throw new Error("Aksi tidak dikenal: " + action);
+            }
+            return new Response(JSON.stringify({ data: result }), { status: 200, headers: { "content-type": "application/json" } });
+          } catch(e){
+            return new Response(JSON.stringify({ error: (e && e.message) || "Gagal menghubungi Firebase." }), { status: 200, headers: { "content-type": "application/json" } });
+          }
+        })();
+      };
+    })();
     function chunk(arr, n){ var out=[]; for(var i=0;i<arr.length;i+=n) out.push(arr.slice(i,i+n)); return out; }
     async function ensureCollection(name, docs, idField){
       try {
