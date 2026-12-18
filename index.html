@@ -2892,5 +2892,96 @@ setInterval(enhance,60000);
   },true);
 })();
 </script>
+<script>
+/* ABSIS PATCH WA: saklar + ID grup + log berfungsi. Hanya di tab Log WA. */
+(function(){
+  var KELAS=["7A","7B","7C","7D","7E","8A","8B","8C","8D","8E","9A","9B","9C","9D","9E"];
+  var loaded=false, cfg={on:false,groups:{}};
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e}
+  function findLogUl(){
+    var lis=document.querySelectorAll('li');
+    for(var i=0;i<lis.length;i++){ if(lis[i].textContent.trim()==='Belum ada log.') return lis[i].parentElement; }
+    return null;
+  }
+  function loadCfg(panel){
+    if(loaded||!window.__ABSIS_DB) return; loaded=true;
+    window.__ABSIS_DB.collection('settings').doc('wa_config').get().then(function(d){
+      if(d.exists){ var v=d.data()||{}; cfg.on=!!v.on; cfg.groups=v.groups||{}; }
+      var sw=panel.querySelector('#wa-switch'); if(sw) sw.checked=cfg.on;
+      KELAS.forEach(function(k){ var inp=panel.querySelector('#wa-grup-'+k); if(inp) inp.value=cfg.groups[k]||''; });
+      var st=panel.querySelector('#wa-status'); if(st) st.textContent=cfg.on?'Saklar ON - rekap akan terkirim beneran.':'Saklar OFF - rekap cuma dicatat di log, tidak terkirim.';
+    }).catch(function(){ loaded=false; });
+    loadLogs(panel);
+  }
+  function loadLogs(panel){
+    if(!window.__ABSIS_DB) return;
+    var box=panel.querySelector('#wa-log-list'); if(!box) return;
+    window.__ABSIS_DB.collection('wa_logs').orderBy('created_at','desc').limit(50).get().then(function(snap){
+      box.innerHTML='';
+      if(snap.empty){ box.appendChild(el('li','rounded-[12px] bg-[#F2FBF6] px-3 py-3 text-center text-[13px] text-[#7b8794]','Belum ada log.')); return; }
+      snap.docs.forEach(function(d){
+        var v=d.data()||{};
+        var li=el('li','rounded-[12px] bg-[#F2FBF6] px-3 py-3');
+        li.appendChild(el('p','text-[13px] font-semibold text-[var(--navy)] [overflow-wrap:anywhere] whitespace-pre-wrap',String(v.text||v.message||'')));
+        var meta=el('p','mt-1 text-[11px] text-[#7b8794]',String(v.time||v.created_at||'')+' • Kelas '+String(v.kelas||'-')+' • ');
+        var st=el('span','font-bold text-[#0F766E]',String(v.status||'')); meta.appendChild(st); li.appendChild(meta);
+        box.appendChild(li);
+      });
+    }).catch(function(e){
+      box.innerHTML='';
+      box.appendChild(el('li','rounded-[12px] bg-[#FFF3D6] px-3 py-3 text-center text-[13px] text-[#9A6B00]','Log belum bisa dibaca. Rules wa_logs mungkin belum dipublish.'));
+    });
+  }
+  function enhance(){
+    var ul=findLogUl(); if(!ul) return;
+    if(document.getElementById('wa-panel')) return;
+    ul.style.display='none';
+    var panel=el('div','mt-4'); panel.id='wa-panel';
+    var head=el('div','flex items-center justify-between gap-3');
+    head.appendChild(el('h3','text-[15px] font-bold text-[var(--navy)]','Kirim WA Otomatis'));
+    var lab=el('label','inline-flex cursor-pointer items-center gap-2 text-[12px] font-bold text-[#5f6d7a]');
+    var sw=document.createElement('input'); sw.type='checkbox'; sw.id='wa-switch';
+    sw.style.width='38px'; sw.style.height='22px'; sw.style.accentColor='#0F766E';
+    lab.appendChild(sw); lab.appendChild(document.createTextNode('Aktif')); head.appendChild(lab);
+    panel.appendChild(head);
+    var status=el('p','mt-1 text-[12px] text-[#7b8794]','Saklar OFF - rekap cuma dicatat di log, tidak terkirim.'); status.id='wa-status';
+    panel.appendChild(status);
+    panel.appendChild(el('p','mt-4 text-[11px] font-bold uppercase tracking-wider text-[#5f6d7a]','ID Grup WA per Kelas (dari Fonnte)'));
+    var grid=el('div','mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3');
+    KELAS.forEach(function(k){
+      var w=el('div');
+      var l=el('label','text-[11px] font-bold text-[#5f6d7a]','Kelas '+k); l.htmlFor='wa-grup-'+k;
+      var inp=document.createElement('input'); inp.id='wa-grup-'+k; inp.placeholder='120363...@g.us';
+      inp.className='mt-1 h-[42px] w-full rounded-[10px] bg-[#F2F3F5] px-3 text-[13px] font-semibold';
+      w.appendChild(l); w.appendChild(inp); grid.appendChild(w);
+    });
+    panel.appendChild(grid);
+    var save=el('button','mt-3 h-[44px] rounded-full bg-[#0F766E] px-5 text-[13px] font-bold text-white','Simpan Pengaturan WA');
+    save.type='button'; save.style.display='none';
+    panel.appendChild(save);
+    var msg=el('p','mt-2 text-[12px] font-bold text-[#0F766E]',''); panel.appendChild(msg);
+    function dirty(){ save.style.display=''; }
+    panel.addEventListener('input',dirty); panel.addEventListener('change',dirty);
+    save.addEventListener('click',function(){
+      var groups={}; KELAS.forEach(function(k){ var v=document.getElementById('wa-grup-'+k).value.trim(); if(v) groups[k]=v; });
+      var data={on:sw.checked,groups:groups};
+      if(!window.__ABSIS_DB){ msg.textContent='Firebase belum siap, coba lagi.'; return; }
+      window.__ABSIS_DB.collection('settings').doc('wa_config').set(data).then(function(){
+        cfg=data; save.style.display='none';
+        status.textContent=data.on?'Saklar ON - rekap akan terkirim beneran.':'Saklar OFF - rekap cuma dicatat di log, tidak terkirim.';
+        msg.textContent='Pengaturan WA disimpan.';
+      }).catch(function(){ msg.textContent='Gagal menyimpan - coba lagi.'; });
+    });
+    panel.appendChild(el('p','mt-5 text-[11px] font-bold uppercase tracking-wider text-[#5f6d7a]','Riwayat Kiriman'));
+    var list=el('ul','mt-2 flex flex-col gap-2'); list.id='wa-log-list';
+    list.appendChild(el('li','rounded-[12px] bg-[#F2FBF6] px-3 py-3 text-center text-[13px] text-[#7b8794]','Belum ada log.'));
+    panel.appendChild(list);
+    ul.parentElement.insertBefore(panel,ul);
+    loadCfg(panel);
+  }
+  new MutationObserver(enhance).observe(document.body,{childList:true,subtree:true});
+  enhance();
+})();
+</script>
 </body>
 </html>
