@@ -3233,15 +3233,6 @@ setInterval(enhance,60000);
 <script>
 /* ABSIS PATCH: tombol refresh Log WA + daftar pulang cepat tersimpan */
 (function(){
-  function refreshBtn(){
-    var list=document.getElementById('wa-log-list');
-    if(!list||document.getElementById('wa-refresh'))return;
-    var b=document.createElement('button');b.type='button';b.id='wa-refresh';
-    b.textContent='↻ Refresh Log';
-    b.className='mt-3 h-[40px] rounded-full bg-[#0F766E] px-4 text-[13px] font-bold text-white';
-    b.addEventListener('click',function(){list.remove();b.remove()});
-    list.parentElement.insertBefore(b,list);
-  }
   function daftarPC(){
     var alasan=document.getElementById('pa-alasan');
     if(!alasan||document.getElementById('pc-tersimpan'))return;
@@ -3275,8 +3266,8 @@ setInterval(enhance,60000);
       if(btn&&(btn.textContent.trim()==='Simpan'||btn.textContent.indexOf('Simpan Pulang')>=0))setTimeout(muat,600);
     });
   }
-  new MutationObserver(function(){refreshBtn();daftarPC()}).observe(document.body,{childList:true,subtree:true});
-  refreshBtn();daftarPC();
+  new MutationObserver(function(){daftarPC()}).observe(document.body,{childList:true,subtree:true});
+  daftarPC();
 })();
 </script>
 
