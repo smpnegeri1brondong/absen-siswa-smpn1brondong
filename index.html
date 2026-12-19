@@ -3279,5 +3279,108 @@ setInterval(enhance,60000);
   refreshBtn();daftarPC();
 })();
 </script>
+
+<script>
+/* ABSIS PATCH Hash20: Log WA centang+haptus massal, refresh beneran, toolbar hanya di tab Log WA */
+(function(){
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+  function tabLogAktif(){var b=document.querySelectorAll('button');
+    for(var i=0;i<b.length;i++)if(b[i].textContent.trim()==='Log WA')
+      return b[i].className.indexOf('bg-[#0F766E]')>=0||b[i].className.indexOf('text-white')>=0;
+    return false}
+  function buatItem(d){
+    var v=d.data()||{};
+    var li=el('li','rounded-[12px] bg-[#F2FBF6] px-3 py-3');li.dataset.logId=d.id;
+    var kepala=el('div');kepala.style.cssText='display:flex;align-items:flex-start;gap:8px';
+    var cb=document.createElement('input');cb.type='checkbox';cb.className='wa-log-cb';
+    cb.style.cssText='flex:none;width:18px;height:18px;margin-top:6px;accent-color:#0F766E';
+    kepala.appendChild(cb);
+    var kiri=el('div');kiri.style.cssText='flex:1;min-width:0';
+    var judul=el('p','text-[13px] font-semibold text-[var(--navy)]',String(v.text||'').split('\n')[0]);
+    judul.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    kiri.appendChild(judul);
+    var meta=el('p','mt-1 text-[11px] text-[#7b8794]',String(v.time||'')+' • Kelas '+String(v.kelas||'-')+' • ');
+    meta.appendChild(el('span','font-bold text-[#0F766E]',String(v.status||'')));kiri.appendChild(meta);
+    kepala.appendChild(kiri);
+    var btn=document.createElement('button');btn.type='button';btn.textContent='⌄';
+    btn.style.cssText='flex:none;width:34px;height:34px;border-radius:999px;background:#fff;color:#0F766E;font-size:18px;font-weight:bold;line-height:1;transition:transform .2s';
+    kepala.appendChild(btn);li.appendChild(kepala);
+    var isi=el('p','mt-2 text-[13px] font-semibold text-[var(--navy)]',String(v.text||''));
+    isi.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;display:none';
+    li.appendChild(isi);
+    btn.addEventListener('click',function(){var buka=isi.style.display==='none';
+      isi.style.display=buka?'':'none';btn.style.transform=buka?'rotate(180deg)':''});
+    return li;
+  }
+  function terpilih(){return Array.prototype.slice.call(document.querySelectorAll('.wa-log-cb:checked'))}
+  function updateBar(){
+    var bar=document.getElementById('wa-log-bar');if(!bar)return;
+    var n=terpilih().length,del=document.getElementById('wa-log-hapus');
+    del.style.display=n?'':'none';del.textContent='🗑 Hapus Terpilih ('+n+')';
+    var semua=document.getElementById('wa-log-semua');
+    var total=document.querySelectorAll('.wa-log-cb').length;
+    semua.checked=total>0&&n===total;
+  }
+  function muatUlang(){
+    var list=document.getElementById('wa-log-list');if(!list||!window.__ABSIS_DB)return;
+    var btn=document.getElementById('wa-log-refresh');
+    if(btn){btn.disabled=true;btn.textContent='↻ Memuat...'}
+    window.__ABSIS_DB.collection('wa_logs').orderBy('created_at','desc').limit(50).get()
+    .then(function(snap){list.innerHTML='';
+      if(snap.empty)list.appendChild(el('li','rounded-[12px] bg-[#F2FBF6] px-3 py-3 text-[12px] text-[#7b8794]','Belum ada laporan WA.'));
+      snap.docs.forEach(function(d){list.appendChild(buatItem(d))});
+    }).catch(function(){alert('Gagal memuat Log WA - cek koneksi, coba lagi.')})
+    .then(function(){if(btn){btn.disabled=false;btn.textContent='↻ Refresh Log'}updateBar()});
+  }
+  function pasang(){
+    var lama=document.getElementById('wa-refresh');if(lama)lama.remove();
+    var list=document.getElementById('wa-log-list');if(!list)return;
+    /* buang tong sampah satu-satu, ganti centang */
+    list.querySelectorAll('li').forEach(function(li){
+      li.querySelectorAll('button').forEach(function(b){if(b.textContent.trim()==='🗑')b.remove()});
+      if(li.dataset.logId&&!li.querySelector('.wa-log-cb')){
+        var kepala=li.firstElementChild;if(!kepala)return;
+        var cb=document.createElement('input');cb.type='checkbox';cb.className='wa-log-cb';
+        cb.style.cssText='flex:none;width:18px;height:18px;margin-top:6px;accent-color:#0F766E';
+        kepala.insertBefore(cb,kepala.firstChild);
+      }
+    });
+    var bar=document.getElementById('wa-log-bar');
+    if(!bar){
+      bar=el('div','mt-3 flex flex-wrap items-center gap-2');bar.id='wa-log-bar';
+      var refresh=el('button','h-[40px] rounded-full bg-[#0F766E] px-4 text-[13px] font-bold text-white','↻ Refresh Log');
+      refresh.type='button';refresh.id='wa-log-refresh';
+      refresh.addEventListener('click',muatUlang);
+      var label=el('label','flex items-center gap-2 rounded-full bg-white px-3 h-[40px] text-[13px] font-bold text-[var(--navy)]');
+      var semua=document.createElement('input');semua.type='checkbox';semua.id='wa-log-semua';
+      semua.style.cssText='width:18px;height:18px;accent-color:#0F766E';
+      semua.addEventListener('change',function(){
+        document.querySelectorAll('.wa-log-cb').forEach(function(c){c.checked=semua.checked});updateBar()});
+      label.appendChild(semua);label.appendChild(document.createTextNode('Pilih Semua'));
+      var del=el('button','h-[40px] rounded-full bg-[#FDF0F0] px-4 text-[13px] font-bold text-[var(--error)]','🗑 Hapus Terpilih');
+      del.type='button';del.id='wa-log-hapus';del.style.display='none';
+      del.addEventListener('click',function(){
+        var cbs=terpilih();if(!cbs.length)return;
+        if(!window.confirm('Hapus '+cbs.length+' laporan terpilih dari Log WA?'))return;
+        del.disabled=true;del.textContent='Menghapus...';
+        Promise.all(cbs.map(function(c){var li=c.closest('li');
+          return window.__ABSIS_DB.collection('wa_logs').doc(li.dataset.logId).delete()
+            .then(function(){li.remove()})}))
+        .catch(function(){alert('Sebagian gagal dihapus - klik Refresh Log buat cek sisanya.')})
+        .then(function(){del.disabled=false;updateBar()});
+      });
+      bar.appendChild(refresh);bar.appendChild(label);bar.appendChild(del);
+      list.parentElement.insertBefore(bar,list);
+    }
+    /* toolbar cuma tampil di tab Log WA */
+    var tampil=tabLogAktif()&&list.style.display!=='none';
+    bar.style.display=tampil?'flex':'none';
+    updateBar();
+  }
+  document.addEventListener('change',function(e){
+    if(e.target&&e.target.className==='wa-log-cb')updateBar()});
+  setInterval(pasang,400);pasang();
+})();
+</script>
 </body>
 </html>
