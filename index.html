@@ -3183,5 +3183,42 @@ setInterval(enhance,60000);
   atur();
 })();
 </script>
+
+<script>
+/* ABSIS PATCH: toast nutup 5 detik + tombol Simpan sekalian nulis pulang_cepat */
+(function(){
+  function toast(){
+    document.querySelectorAll('button').forEach(function(b){
+      if(b.textContent.trim()==='×'&&!b.dataset.autoTutup){
+        b.dataset.autoTutup='1';
+        setTimeout(function(){try{b.click()}catch(e){}},5000);
+      }
+    });
+  }
+  document.addEventListener('click',function(e){
+    var btn=e.target.closest&&e.target.closest('button');
+    if(!btn)return;
+    var teks=btn.textContent.trim();
+    if(teks!=='Simpan'&&teks.indexOf('Simpan Pulang')<0)return;
+    if(!document.getElementById('pa-tgl'))return;
+    setTimeout(function(){
+      var cbs=document.querySelectorAll('.pa-target-cb');
+      var targets=[];cbs.forEach(function(c){if(c.checked)targets.push(c.value)});
+      var cfg={on:!!(document.getElementById('pa-switch')||{}).checked,
+        start:(document.getElementById('pa-tgl')||{}).value||'',
+        end:(document.getElementById('pa-tgl-selesai')||{}).value||'',
+        reg:(document.getElementById('pa-reg')||{}).value||'',
+        ung:(document.getElementById('pa-ung')||{}).value||'',
+        target:'custom',targets:targets,ikut:true,
+        alasan:((document.getElementById('pa-alasan')||{}).value||'').trim()};
+      if(!cfg.end)cfg.end=cfg.start;
+      try{localStorage.setItem('absis_pc',JSON.stringify(cfg))}catch(err){}
+      if(window.__ABSIS_DB)window.__ABSIS_DB.collection('settings').doc('pulang_cepat').set(cfg).catch(function(){});
+    },200);
+  },true);
+  new MutationObserver(toast).observe(document.body,{childList:true,subtree:true});
+  toast();
+})();
+</script>
 </body>
 </html>
