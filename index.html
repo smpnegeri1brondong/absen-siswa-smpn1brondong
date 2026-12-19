@@ -2997,7 +2997,7 @@ setInterval(enhance,60000);
         ul.parentElement.insertBefore(list,ul);
         window.__ABSIS_DB.collection('wa_logs').orderBy('created_at','desc').limit(50).get().then(function(snap){
           snap.docs.forEach(function(d){var v=d.data()||{};
-            var li=el('li','rounded-[12px] bg-[#F2FBF6] px-3 py-3');
+            var li=el('li','rounded-[12px] bg-[#F2FBF6] px-3 py-3');li.dataset.logId=d.id;
             var kepala=el('div');kepala.style.display='flex';kepala.style.alignItems='flex-start';kepala.style.gap='8px';
             var kiri=el('div');kiri.style.flex='1';kiri.style.minWidth='0';
             var judul=el('p','text-[13px] font-semibold text-[var(--navy)]',String(v.text||'').split('\n')[0]);
@@ -3010,7 +3010,16 @@ setInterval(enhance,60000);
             btn.style.flex='none';btn.style.width='34px';btn.style.height='34px';btn.style.borderRadius='999px';
             btn.style.background='#fff';btn.style.color='#0F766E';btn.style.fontSize='18px';btn.style.fontWeight='bold';
             btn.style.lineHeight='1';btn.style.transition='transform .2s';
-            kepala.appendChild(btn);li.appendChild(kepala);
+            kepala.appendChild(btn);
+            var del=document.createElement('button');del.type='button';del.textContent='🗑';
+            del.style.flex='none';del.style.width='34px';del.style.height='34px';del.style.borderRadius='999px';
+            del.style.background='#FDF0F0';del.style.fontSize='15px';del.style.lineHeight='1';
+            del.addEventListener('click',function(){
+              if(!window.confirm('Hapus laporan ini dari Log WA?'))return;
+              if(window.__ABSIS_DB)window.__ABSIS_DB.collection('wa_logs').doc(li.dataset.logId).delete()
+                .then(function(){li.remove()}).catch(function(){alert('Gagal menghapus - coba lagi.')});
+            });
+            kepala.appendChild(del);li.appendChild(kepala);
             var isi=el('p','mt-2 text-[13px] font-semibold text-[var(--navy)]',String(v.text||''));
             isi.style.whiteSpace='pre-wrap';isi.style.overflowWrap='anywhere';isi.style.display='none';
             li.appendChild(isi);
@@ -3218,6 +3227,56 @@ setInterval(enhance,60000);
   },true);
   new MutationObserver(toast).observe(document.body,{childList:true,subtree:true});
   toast();
+})();
+</script>
+
+<script>
+/* ABSIS PATCH: tombol refresh Log WA + daftar pulang cepat tersimpan */
+(function(){
+  function refreshBtn(){
+    var list=document.getElementById('wa-log-list');
+    if(!list||document.getElementById('wa-refresh'))return;
+    var b=document.createElement('button');b.type='button';b.id='wa-refresh';
+    b.textContent='↻ Refresh Log';
+    b.className='mt-3 h-[40px] rounded-full bg-[#0F766E] px-4 text-[13px] font-bold text-white';
+    b.addEventListener('click',function(){list.remove();b.remove()});
+    list.parentElement.insertBefore(b,list);
+  }
+  function daftarPC(){
+    var alasan=document.getElementById('pa-alasan');
+    if(!alasan||document.getElementById('pc-tersimpan'))return;
+    var box=document.createElement('div');box.id='pc-tersimpan';box.className='mt-4';
+    box.innerHTML='<p class="text-[11px] font-bold uppercase tracking-wider text-[#5f6d7a]">Pulang Cepat Tersimpan</p><p class="mt-1 text-[12px] text-[#7b8794]">Memuat...</p>';
+    var wadah=alasan.parentElement.parentElement;
+    wadah.appendChild(box);
+    function muat(){
+      if(!window.__ABSIS_DB)return;
+      window.__ABSIS_DB.collection('settings').doc('pulang_cepat').get().then(function(d){
+        if(!d.exists||!(d.data()||{}).start){
+          box.innerHTML='<p class="text-[11px] font-bold uppercase tracking-wider text-[#5f6d7a]">Pulang Cepat Tersimpan</p><p class="mt-1 text-[12px] text-[#7b8794]">Belum ada pulang cepat tersimpan.</p>';return;
+        }
+        var c=d.data();
+        var target=Array.isArray(c.targets)?c.targets.join(', '):(c.target||'semua');
+        box.innerHTML='<p class="text-[11px] font-bold uppercase tracking-wider text-[#5f6d7a]">Pulang Cepat Tersimpan</p>'
+          +'<div class="mt-2 flex items-center justify-between gap-2 rounded-[12px] bg-white px-3 py-2.5">'
+          +'<div><p class="text-[13px] font-bold text-[var(--navy)]">'+c.start+(c.end&&c.end!==c.start?' s/d '+c.end:'')+' - '+(c.alasan||'-')+'</p>'
+          +'<p class="text-[11px] text-[#7b8794]">'+(c.on?'Aktif':'Tidak aktif')+' • Reguler '+(c.reg||'-')+' • Unggulan '+(c.ung||'-')+' • '+target+'</p></div>'
+          +'<button type="button" id="pc-hapus" class="rounded-full bg-[#FDF0F0] px-3 py-1.5 text-[11px] font-bold text-[var(--error)]">Hapus</button></div>';
+        var h=document.getElementById('pc-hapus');
+        if(h)h.addEventListener('click',function(){
+          if(!window.confirm('Hapus pengaturan pulang cepat tersimpan?'))return;
+          window.__ABSIS_DB.collection('settings').doc('pulang_cepat').delete().then(muat);
+        });
+      }).catch(function(){});
+    }
+    muat();
+    document.addEventListener('click',function(e){
+      var btn=e.target.closest&&e.target.closest('button');
+      if(btn&&(btn.textContent.trim()==='Simpan'||btn.textContent.indexOf('Simpan Pulang')>=0))setTimeout(muat,600);
+    });
+  }
+  new MutationObserver(function(){refreshBtn();daftarPC()}).observe(document.body,{childList:true,subtree:true});
+  refreshBtn();daftarPC();
 })();
 </script>
 </body>
