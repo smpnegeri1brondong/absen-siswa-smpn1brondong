@@ -3403,7 +3403,7 @@ setInterval(enhance,60000);
     panel.querySelectorAll('p').forEach(function(p){
       if(p.textContent.trim()==='Berlaku untuk')out.push(p.parentElement)});
     panel.querySelectorAll('button').forEach(function(b){
-      if(b.textContent.indexOf('Kirim Pengumuman')>=0)out.push(b)});
+      if(b.textContent.indexOf('Kirim Pengumuman')>=0&&!b.closest('#peng-biasa'))out.push(b)});
     return out;
   }
   function muatDaftar(box){
