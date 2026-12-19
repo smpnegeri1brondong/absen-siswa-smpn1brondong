@@ -3159,5 +3159,29 @@ setInterval(enhance,60000);
   pasang();
 })();
 </script>
+
+<script>
+/* ABSIS PATCH: kolom jam pulang cepat abu-abu kalau kelompoknya tidak dicentang */
+(function(){
+  function atur(){
+    var cbs=document.querySelectorAll('.pa-target-cb');
+    var reg=document.getElementById('pa-reg'),ung=document.getElementById('pa-ung');
+    if(!cbs.length||!reg||!ung)return;
+    var adaReg=false,adaUng=false;
+    cbs.forEach(function(c){if(c.checked&&c.value.indexOf('reguler')>=0)adaReg=true;
+      if(c.checked&&c.value.indexOf('unggulan')>=0)adaUng=true});
+    [[reg,adaReg],[ung,adaUng]].forEach(function(p){
+      p[0].disabled=!p[1];
+      p[0].style.opacity=p[1]?'1':'0.4';
+      if(p[0].parentElement)p[0].parentElement.style.opacity=p[1]?'1':'0.5';
+    });
+  }
+  document.addEventListener('change',function(e){
+    if(e.target&&(e.target.className==='pa-target-cb'||e.target.id==='pa-target-semua'))setTimeout(atur,50);
+  });
+  new MutationObserver(atur).observe(document.body,{childList:true,subtree:true});
+  atur();
+})();
+</script>
 </body>
 </html>
