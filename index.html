@@ -3421,7 +3421,7 @@ setInterval(enhance,60000);
         judul.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px';
         kiri.appendChild(judul);
         kiri.appendChild(el('p','text-[11px] text-[#7b8794]',
-          'Kirim '+(v.send_at||'').replace('T',' ')+' • Angkatan '+((v.angkatan||[]).join(', ')||'semua')));
+          'Kirim '+(v.send_at||'').replace('T',' ')+' • '+(v.kelas?('Kelas '+v.kelas+' saja'):('Angkatan '+((v.angkatan||[]).join(', ')||'semua')))));
         row.appendChild(kiri);
         var hapus=el('button','rounded-full bg-[#fdf0f0] px-3 py-1.5 text-[11px] font-bold text-[var(--error)]','Hapus');
         hapus.type='button';
@@ -3450,6 +3450,12 @@ setInterval(enhance,60000);
       lab.appendChild(c);lab.appendChild(document.createTextNode(o[1]));target.appendChild(lab);
     });
     form.appendChild(target);
+    form.appendChild(el('p',LBL,'Atau kelas tertentu saja'));
+    var pilihKelas=el('select',INP);pilihKelas.id='peng-kelas';
+    var o0=document.createElement('option');o0.value='';o0.textContent='Tidak, pakai angkatan di atas';pilihKelas.appendChild(o0);
+    ['7A','7B','7C','7D','7E','8A','8B','8C','8D','8E','9A','9B','9C','9D','9E'].forEach(function(k){
+      var o=document.createElement('option');o.value=k;o.textContent='Kelas '+k+' saja';pilihKelas.appendChild(o);});
+    form.appendChild(pilihKelas);
     form.appendChild(el('p',LBL,'Waktu Kirim'));
     var waktu=el('div','mt-2 flex flex-wrap gap-2');
     [['langsung','Kirim langsung'],['jadwal','Dijadwalkan']].forEach(function(o){
@@ -3479,7 +3485,8 @@ setInterval(enhance,60000);
       if(!teks){alert('Isi pengumumannya dulu.');return}
       var ang=[];form.querySelectorAll('.peng-target:checked').forEach(function(c){
         if(c.value==='semua')ang=['7','8','9'];else ang.push(c.value)});
-      if(!ang.length){alert('Centang dulu berlaku untuk angkatan berapa.');return}
+      var kelasTertentu=pilihKelas.value;
+      if(!kelasTertentu&&!ang.length){alert('Centang dulu berlaku untuk angkatan berapa, atau pilih kelas tertentu.');return}
       var modeWaktu=form.querySelector('input[name="peng-waktu"]:checked').value;
       var sendAt;
       if(modeWaktu==='jadwal'){
@@ -3493,8 +3500,8 @@ setInterval(enhance,60000);
       if(!window.__ABSIS_DB){alert('Belum tersambung ke Firestore, coba lagi.');return}
       kirim.disabled=true;kirim.textContent='Menyimpan...';
       window.__ABSIS_DB.collection('announcements').doc('peng-'+Date.now())
-        .set({text:teks,angkatan:ang,send_at:sendAt,created_at:new Date().toISOString()})
-        .then(function(){isi.value='';
+        .set({text:teks,angkatan:ang,kelas:kelasTertentu,send_at:sendAt,created_at:new Date().toISOString()})
+        .then(function(){isi.value='';pilihKelas.value='';
           alert(modeWaktu==='jadwal'?'Pengumuman dijadwalkan '+sendAt.replace('T',' ')+'.':'Pengumuman disimpan, dikirim Cloudflare dalam semenit (cek Log WA).');
           muatDaftar(daftar);})
         .catch(function(){alert('Gagal menyimpan - coba lagi.')})
